@@ -386,8 +386,9 @@ func (lc *LDAPClient) GetAllGroupsWithMembersByDN(groupDN []string) ([]*LdapGrou
 
 			searchResult, err = lc.Conn.Search(searchRequest)
 			if err != nil{
-				// don't return error when result is no object
-				if isNoObjectError(err){
+				// A missing selected DN is code 32 on OpenLDAP and the AD NO_OBJECT text.
+				// Subtree searches keep using isNoObjectError so a missing base still fails the sync.
+				if isNoObjectError(err) || ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
 					continue
 				}
 				return nil, err
@@ -566,8 +567,8 @@ func (lc *LDAPClient) encodePasswordForAD(pass string) (encoded string, err erro
 	return
 }
 
-func isNoObjectError(err error) bool{
-   return strings.Contains(err.Error(),"problem 2001 (NO_OBJECT)")
+func isNoObjectError(err error) bool {
+	return strings.Contains(err.Error(), "problem 2001 (NO_OBJECT)")
 }
 
 func isErrUserMustResetPassword(err error) bool {

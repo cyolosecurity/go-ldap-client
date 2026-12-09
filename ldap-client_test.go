@@ -1,8 +1,11 @@
 package ldap
 
 import (
+	"fmt"
 	"log"
 	"testing"
+
+	ldapv2 "gopkg.in/ldap.v2"
 )
 //tested with this LDAP: https://github.com/rroemhild/docker-test-openldap
 func Test_LDAPClient(t *testing.T) {
@@ -57,7 +60,7 @@ func Test_LDAPClient(t *testing.T) {
 			InsecureSkipVerify:false,
 		}
 		defer client.Close()
-		groups, err := client.GetAllGroupsWithMembersByName([]string{""})
+		groups, err := client.GetAllGroupsWithMembersByDN([]string{""})
 		if err != nil {
 			log.Fatalf("Error getting all groups%+v", err)
 		}
@@ -142,4 +145,21 @@ func Test_LDAPClient(t *testing.T) {
 			log.Fatalf("Error changing user password from %s to %s, %v", oldPassword, newPassword, err)
 		}
 	})
+}
+
+func Test_isNoObjectError(t *testing.T) {
+	openLDAP := ldapv2.NewError(ldapv2.LDAPResultNoSuchObject, fmt.Errorf("No Such Object"))
+	if isNoObjectError(openLDAP) {
+		t.Fatal("expected LDAP result code 32 to stay an error outside the selected-DN loop")
+	}
+
+	activeDirectory := fmt.Errorf("LDAP Result Code 32 \"No Such Object\": 0000208D: NameErr: DSID-03100238, problem 2001 (NO_OBJECT), data 0")
+	if !isNoObjectError(activeDirectory) {
+		t.Fatal("expected Active Directory NO_OBJECT diagnostic to be a missing object")
+	}
+
+	other := ldapv2.NewError(ldapv2.LDAPResultInvalidCredentials, fmt.Errorf("invalid credentials"))
+	if isNoObjectError(other) {
+		t.Fatal("expected a different LDAP result code to be returned")
+	}
 }
